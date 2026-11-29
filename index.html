@@ -1518,6 +1518,7 @@ function slotInfo(i){
   return t('slot.info',t('w'+d.w),d.z+1,t('diff.'+DIFFS[d.diff].id+'.n'),fmtTime(d.time));
 }
 function showMain(){
+  if(G.state==='title'){Music.mode('menu');Music.start()}
   G.gflip=false;setCanvasFX(null);world.frank=null;
   G.state='title';G.paused=false;Music.stop();G.toastT=0;G.black=false;cutKind=null;
   if(world.theme!==1){resetWorld();buildLevel();newGame();G.state='title'}
@@ -5157,6 +5158,7 @@ const Music=(function(){
     if(md==='castle')return playCastle(s,t);
     if(md==='frank')return playFrankBattle(s,t);
     if(md==='bonez'||md==='duofall')return playBonez(s,t);
+    if(md==='menu')return playMenu(s,t);
     const boss=md==='boss',bar=(s>>4)&3,i=s&15;
     const roots=boss?[45,45,41,40]:[45,41,48,43];
     const ch=boss?[[69,72,76],[69,72,76],[65,69,72],[64,68,71]]:[[57,60,64],[53,57,60],[55,60,64],[55,59,62]];
@@ -5290,6 +5292,22 @@ const Music=(function(){
     f.connect(g);g.connect(master);
     for(const dc of[-9,0,9]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(hz(n),t);o.detune.setValueAtTime(dc,t);o.connect(f);o.start(t);o.stop(t+d+.05)}
   }
+  /* ---- main menu: slow, relaxing night-city synth (Am9 - Fmaj9 - Cmaj9 - G6) ---- */
+  const MCH=[[57,60,64,67,71],[53,57,60,64,67],[48,52,55,59,62],[43,47,50,52,55]];
+  const MARP=[0,2,4,2,1,3,4,3,0,2,4,2,3,1,2,4];
+  function playMenu(s,t){
+    const bar=(s>>4)&3,i=s&15,c=MCH[bar],sd=60/76/4,barLen=16*sd;
+    if(i===0){
+      for(let k=1;k<4;k++){pad(t,c[k],barLen*1.15,'sine',.026,.7,-6);pad(t,c[k]+12,barLen*1.1,'triangle',.012,.9,7)}
+      tone(t,c[0]-12,barLen*.55,'sine',.12);
+    }
+    if(i===8)tone(t,c[0]-12,barLen*.4,'sine',.06);
+    if(i%2===0&&!(i===6&&bar%2)){tone(t,c[MARP[i]]+12,.6,'triangle',.03);if(i%4===0)tone(t,c[MARP[i]]+24,.35,'sine',.012)}
+    if(i%4===2)hit(t,.03,.012,9000);
+    if(i===14&&bar===3)hit(t,.18,.02,3000);
+    if(lp%2===1&&i===12)vib(t,c[4]+24,1.6,.011);
+    if(i===10&&bar===1)bell(t,c[4]+12,.025);
+  }
   function bell(t,n,v){
     for(const[m,vv,dd]of[[1,v,1.6],[2.76,v*.35,.9],[5.4,v*.15,.5]]){
       const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(hz(n)*m,t);
@@ -5358,7 +5376,7 @@ const Music=(function(){
   }
 
   function sched(){
-    const sd=60/(md==='boss'?156:md==='garden'?84:md==='gboss'?100:md==='deep'?72:md==='castle'?96:md==='bonez'?120:md==='duofall'?150:md==='frank'?138:128)/4;
+    const sd=60/(md==='boss'?156:md==='garden'?84:md==='gboss'?100:md==='deep'?72:md==='castle'?96:md==='bonez'?120:md==='duofall'?150:md==='frank'?138:md==='menu'?76:128)/4;
     /* the Frank theme gets louder with the intensity (0 at the start of the fight, 1 near the end, 1.25 in the final attack) */
     master.gain.value=muted?0:(md==='frank'?.5*(.6+.45*Math.min(ints,1.25)):.5);
     let guard=0;
@@ -5376,7 +5394,7 @@ const Music=(function(){
       const A0=AC,M0=master,N0=nbuf,D0=md;
       AC=ctx;master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination);
       nbuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-      md=m;const sd=60/(m==='boss'?156:m==='garden'?84:m==='gboss'?100:m==='deep'?72:m==='castle'?96:m==='bonez'?120:m==='duofall'?150:m==='frank'?138:128)/4;
+      md=m;const sd=60/(m==='boss'?156:m==='garden'?84:m==='gboss'?100:m==='deep'?72:m==='castle'?96:m==='bonez'?120:m==='duofall'?150:m==='frank'?138:m==='menu'?76:128)/4;
       let tt=.05,st=0;lp=0;while(tt<sec-1){play(st,tt);tt+=sd;st=(st+1)%64;if(!st)lp++}
       AC=A0;master=M0;nbuf=N0;md=D0;
     }
@@ -5689,7 +5707,7 @@ function hellWin(){
 })();
 
 /* =====================  PHASE 6 : version label, telescope easter egg  ===================== */
-const VERSION='1.20.1';
+const VERSION='1.21.0';
 /* TEST BUILD SWITCH (temporary): no damage anywhere in the game, all worlds unlocked in
    "Select world", achievements are not unlocked. Normal build: TEST_NODMG=false. */
 const TEST_NODMG=false;
@@ -8160,6 +8178,8 @@ function frame(t){
 }
 cv.addEventListener('pointerdown',()=>{if(G.state==='cut')skipCut()});
 window.__dbg={G,In,world,get P(){return P},get boss(){return boss},get enemies(){return enemies},get Inv(){return Inv},get mini(){return mini},get pbombs(){return pbombs},step,launch,newGame,startGame};
+/* the menu music can only start after the first click/key/tap (browser autoplay rules) */
+['pointerdown','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{if(G.state==='title'&&!G.paused){Music.mode('menu');Music.start()}},{passive:true}));
 loadCfg();applyStatic();newGame();G.state='title';G.toastT=0;
 showMain();
 requestAnimationFrame(frame);
