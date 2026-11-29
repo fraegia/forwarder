@@ -1518,7 +1518,7 @@ function slotInfo(i){
   return t('slot.info',t('w'+d.w),d.z+1,t('diff.'+DIFFS[d.diff].id+'.n'),fmtTime(d.time));
 }
 function showMain(){
-  if(G.state==='title'){Music.mode('menu');Music.start()}
+  setTimeout(()=>{if(G.state==='title'){Music.mode('menu');Music.start()}},0);
   G.gflip=false;setCanvasFX(null);world.frank=null;
   G.state='title';G.paused=false;Music.stop();G.toastT=0;G.black=false;cutKind=null;
   if(world.theme!==1){resetWorld();buildLevel();newGame();G.state='title'}
@@ -5707,7 +5707,7 @@ function hellWin(){
 })();
 
 /* =====================  PHASE 6 : version label, telescope easter egg  ===================== */
-const VERSION='1.21.0';
+const VERSION='1.21.1';
 /* TEST BUILD SWITCH (temporary): no damage anywhere in the game, all worlds unlocked in
    "Select world", achievements are not unlocked. Normal build: TEST_NODMG=false. */
 const TEST_NODMG=false;
@@ -8179,7 +8179,16 @@ function frame(t){
 cv.addEventListener('pointerdown',()=>{if(G.state==='cut')skipCut()});
 window.__dbg={G,In,world,get P(){return P},get boss(){return boss},get enemies(){return enemies},get Inv(){return Inv},get mini(){return mini},get pbombs(){return pbombs},step,launch,newGame,startGame};
 /* the menu music can only start after the first click/key/tap (browser autoplay rules) */
-['pointerdown','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{if(G.state==='title'&&!G.paused){Music.mode('menu');Music.start()}},{passive:true}));
+function unlockAudio(){
+  try{
+    if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();
+    if(AC.state!=='running')AC.resume();
+    /* a silent sound played inside the gesture: needed to unlock audio on iPhone/iPad */
+    if(!unlockAudio.done){const b=AC.createBuffer(1,1,22050),s0=AC.createBufferSource();s0.buffer=b;s0.connect(AC.destination);s0.start(0);unlockAudio.done=true}
+  }catch(e){}
+  if(G.state==='title'&&!G.paused){Music.mode('menu');Music.start()}
+}
+['pointerdown','pointerup','click','touchstart','touchend','keydown'].forEach(ev=>window.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
 loadCfg();applyStatic();newGame();G.state='title';G.toastT=0;
 showMain();
 requestAnimationFrame(frame);
